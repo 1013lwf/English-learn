@@ -936,3 +936,17 @@ main {
   .quick-bar { gap: 6px; }
   .brand { font-size: 15px; }
 }
+
+/* 朗读播放中的按钮反馈 */
+.speaking {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 2px;
+  animation: speakPulse 0.9s ease-in-out infinite;
+}
+.opt-speak.speaking, .vocab-chip.speaking, .sent-row.speaking {
+  background: #fef3c7 !important;
+}
+@keyframes speakPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  50% { box-shadow: 0 0 0 7px rgba(245, 158, 11, 0); }
+}
