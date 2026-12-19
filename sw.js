@@ -1,12 +1,13 @@
-const CACHE_NAME = "english-learn-v4";
+const CACHE_NAME = "english-learn-v5";
+const ASSET_VER = "5";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css",
-  "./chapters.js",
-  "./audio-manifest.js",
-  "./app.js",
-  "./manifest.json",
+  "./style.css?v=" + ASSET_VER,
+  "./chapters.js?v=" + ASSET_VER,
+  "./audio-manifest.js?v=" + ASSET_VER,
+  "./app.js?v=" + ASSET_VER,
+  "./manifest.json?v=" + ASSET_VER,
   "./icon-192.png",
   "./icon-512.png",
   "./apple-touch-icon.png"
@@ -30,6 +31,18 @@ function isAudio(url) {
   return /\/audio\/[^/]+\.mp3$/.test(url.pathname);
 }
 
+function networkFirst(req) {
+  return fetch(req).then((resp) => {
+    if (resp && resp.status === 200) {
+      const clone = resp.clone();
+      caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+    }
+    return resp;
+  }).catch(() =>
+    caches.match(req).then((cached) => cached || caches.match("./index.html"))
+  );
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
@@ -37,7 +50,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin) return;
 
   // 朗读音频：Range 请求（iOS Safari 播放 MP3 会发 Range）直接走网络，不缓存 206 分片响应；
-  // 普通请求：缓存优先，未命中则联网并在成功（200）后按需缓存。
+  // 普通音频请求仍缓存优先，保证离线也能听；页面/脚本/样式一律联网优先，断网再回退缓存。
   if (isAudio(url)) {
     if (req.headers.has("range")) {
       e.respondWith(fetch(req));
@@ -57,14 +70,6 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 页面与脚本：网络优先，保证更新（如语音修复）能及时生效；离线时回退缓存
-  e.respondWith(
-    fetch(req).then((resp) => {
-      if (resp && resp.status === 200) {
-        const clone = resp.clone();
-        caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
-      }
-      return resp;
-    }).catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
-  );
+  // 页面与脚本：网络优先，保证更新（如回看上一题、语音修复）能及时生效；离线时回退缓存
+  e.respondWith(networkFirst(req));
 });

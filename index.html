@@ -6,19 +6,22 @@
 <title>英语乐园 · 三年级上册闯关</title>
 <meta name="description" content="人教PEP 2024新改版三年级上册英语边学边玩互动网页：听力、阅读、单词、对话、问答五大题型，配有三年级中文指引与英语朗读。">
 <meta name="theme-color" content="#1d6fa5">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="英语乐园">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest.json?v=5">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="app"></div>
-<script src="chapters.js?v=4"></script>
-<script src="audio-manifest.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="chapters.js?v=5"></script>
+<script src="audio-manifest.js?v=5"></script>
+<script src="app.js?v=5"></script>
 <script>
 // 新版 Service Worker 接管后自动刷新一次，避免旧离线缓存锁住旧页面
 if ("serviceWorker" in navigator) {
@@ -27,7 +30,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", function () {
     if (!hadController || reloadedOnce) return;
     reloadedOnce = true;
-    try { if (sessionStorage.getItem("el-reloaded-v4") === "1") return; sessionStorage.setItem("el-reloaded-v4", "1"); } catch (e) {}
+    try { if (sessionStorage.getItem("el-reloaded-v5") === "1") return; sessionStorage.setItem("el-reloaded-v5", "1"); } catch (e) {}
     location.reload();
   });
 }
@@ -35,7 +38,7 @@ if ("serviceWorker" in navigator) {
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
   window.addEventListener("load", function () {
-    navigator.serviceWorker.register("./sw.js?v=4").catch(function () {});
+    navigator.serviceWorker.register("./sw.js?v=5").catch(function () {});
   });
 }
 </script>
