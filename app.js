@@ -474,6 +474,14 @@
     return /[A-Za-z]{2,}/.test(s) ? s.replace(/[^ -~]/g, " ").replace(/\s+/g, " ").trim() : "";
   }
 
+  // 题干朗读文本：去掉中文与表情，保留英文；拼词题只读指令 "Spell the word:"（不泄露答案）
+  function stemSpeechText(q) {
+    if (q.mode === "spell") return "Spell the word:";
+    const raw = q.speak && q.type === "vocab" && !q.q ? q.speak : (q.q || "");
+    const s = String(raw).replace(/[\u4e00-\u9fff]+/g, " ").replace(/[^\x20-\x7e]/g, " ").replace(/\(\s*\)/g, " ").replace(/\s+/g, " ").replace(/"\s*"/g, "").trim();
+    return s;
+  }
+
   function prepareQuestion(raw) {
     const q = Object.assign({}, raw);
     if (q.mode === "spell") {
@@ -600,7 +608,7 @@
         '<section class="hero">' +
           '<div style="flex-shrink:0">' + mascotSvg("happy", 82) + "</div>" +
           '<div class="hero-info">' +
-            '<h1 class="hero-title">三年级上册英语闯关 <span class="pill" style="font-size:11px">人教PEP 2024新版</span> <span class="ver-badge">v3 语音版</span></h1>' +
+            '<h1 class="hero-title">三年级上册英语闯关 <span class="pill" style="font-size:11px">人教PEP 2024新版</span> <span class="version-badge">v4 英文题干语音版</span></h1>' +
             '<p class="hero-sub">跟着小狐狸 Pip 边学边玩！覆盖全书 6 大单元 + 总复习，包含<b>听力、阅读、单词、对话、问答</b>五大题型，配有贴心中文指引。</p>' +
             '<div class="xp-row">' +
               '<span>Lv.' + lv.cur.lv + " " + esc(lv.cur.name) + "</span>" +
@@ -861,7 +869,7 @@
           "</div>" +
           '<div style="font-size:12px;color:#6d28d9">提示：可以多听几遍；如果设备没声音，点“看听力原文”也能答题哦！</div>' +
           ((quiz.showTranscript || quiz.answered)
-            ? '<div class="transcript-box"><b>🎧 录音原文：</b>' + esc(q.audioText) + (S.cnGuide || quiz.answered ? '<div style="font-size:12.5px;color:#64748b;margin-top:3px">中文：' + esc(q.audioCn) + "</div>" : "") + "</div>"
+            ? '<div class="transcript-box"><b>🎧 录音原文：</b>' + esc(q.audioText) + ((S.cnGuide && q.cnGuide) || quiz.answered ? '<div style="font-size:12.5px;color:#64748b;margin-top:3px">中文：' + esc(q.audioCn) + "</div>" : "") + "</div>"
             : "") +
         "</div>";
     } else if (q.type === "reading") {
@@ -878,7 +886,7 @@
           (quiz.showReadingCn ? '<div class="reading-cn"><b>中文参考：</b>' + esc(q.passageCn) + "</div>" : "") +
         "</div>";
     } else if (q.type === "dialogue") {
-      const replyText = quiz.answered ? q.opts[q.ans] : "（请从下方选出最合适的回答）";
+      const replyText = quiz.answered ? q.opts[q.ans] : "(Choose the best reply.)";
       widgetHtml =
         '<div class="dialogue-box">' +
           '<div class="bubble-row">' +
@@ -886,7 +894,7 @@
             '<div class="bubble">' +
               '<div class="bubble-speaker">' + esc(q.speakerA || "A") + "</div>" +
               '<div class="bubble-en">' + esc(q.lineA) + ' <button class="btn soft xs" id="btn-speak-line" style="margin-left:4px;padding:2px 7px">🔊</button></div>' +
-              (S.cnGuide ? '<div class="bubble-cn">' + esc(q.lineACn) + "</div>" : "") +
+              (S.cnGuide && q.cnGuide ? '<div class="bubble-cn">' + esc(q.lineACn) + "</div>" : "") +
             "</div>" +
           "</div>" +
           '<div class="bubble-row right">' +
@@ -904,7 +912,7 @@
             '<div>' +
               '<div style="font-size:12px;font-weight:800;color:#0369a1;margin-bottom:3px">❓ 英文问句 / 核心句型</div>' +
               '<div style="font-size:17px;font-weight:900;color:#0f172a">' + esc(q.questionEn) + "</div>" +
-              (S.cnGuide ? '<div style="font-size:13px;color:#475569;margin-top:3px">中文意思：' + esc(q.questionCn) + "</div>" : "") +
+              (S.cnGuide && q.cnGuide ? '<div style="font-size:13px;color:#475569;margin-top:3px">中文意思：' + esc(q.questionCn) + "</div>" : "") +
             "</div>" +
             '<button class="btn soft sm" id="btn-speak-qa">🔊 听句型</button>' +
           "</div>" +
@@ -927,7 +935,8 @@
       answerArea =
         '<div class="spell-wrap">' +
           '<div class="spell-clue">' +
-            '<span>' + (q.emoji || "🔤") + " " + esc(q.clueCn) + "</span>" +
+            '<span class="spell-emoji">' + (q.emoji || "🔤") + "</span>" +
+            (S.cnGuide && q.cnGuide && q.clueCn ? '<span class="spell-clue-cn">' + esc(q.clueCn) + "</span>" : "") +
             '<button class="btn soft xs" id="btn-speak-spell">🔊 听发音</button>' +
           "</div>" +
           '<div class="spell-slots">' + slotsHtml.join("") + "</div>" +
@@ -989,16 +998,16 @@
             '<span style="font-size:12px;color:#64748b">' + esc(q.chNum || "") + "</span>" +
           "</div>" +
 
-          (S.cnGuide && q.cnGuide ? '<div class="cn-guide">💡 <b>中文指引：</b>' + esc(q.cnGuide) + "</div>" : "") +
-
           widgetHtml +
 
           (q.q ? (
             '<div class="q-stem-row">' +
-              '<p class="q-stem">' + esc(q.q) + "</p>" +
-              (q.speak ? '<button class="btn soft xs" id="btn-speak-stem">🔊 读词</button>' : "") +
+              '<p class="q-stem" lang="en">' + esc(q.q) + "</p>" +
+              '<button class="btn soft xs stem-speak" id="btn-speak-stem" title="朗读题目 / Listen">🔊</button>' +
             "</div>"
           ) : "") +
+
+          (S.cnGuide && q.cnGuide ? '<div class="cn-guide">💡 <b>中文指引：</b>' + esc(q.cnGuide) + "</div>" : "") +
 
           answerArea +
 
@@ -1045,7 +1054,7 @@
     const qaBtn = document.getElementById("btn-speak-qa");
     if (qaBtn) qaBtn.onclick = () => speakEn(q.questionEn, 0.9, qaBtn);
     const stemBtn = document.getElementById("btn-speak-stem");
-    if (stemBtn) stemBtn.onclick = () => speakEn(q.speak, 0.88, stemBtn);
+    if (stemBtn) stemBtn.onclick = () => speakEn(stemSpeechText(q), 0.9, stemBtn);
     const spellSpBtn = document.getElementById("btn-speak-spell");
     if (spellSpBtn) spellSpBtn.onclick = () => speakEn(q.speak || q.answer, 0.85, spellSpBtn);
 
@@ -1252,7 +1261,7 @@
               monsterSvg(40) +
               '<div style="flex:1;min-width:0">' +
                 '<div style="font-size:12px;color:#b91c1c;font-weight:800">' + esc(m.q.chNum) + " · " + esc(m.q.tag) + " · 错过 " + m.wrongCount + " 次</div>" +
-                '<div style="font-size:14px;font-weight:700;color:#1e293b;margin-top:2px">' + esc(m.q.q || m.q.clueCn || m.q.audioText) + "</div>" +
+                '<div style="font-size:14px;font-weight:700;color:#1e293b;margin-top:2px">' + esc(m.q.q || m.q.audioText || m.q.clueCn) + "</div>" +
               "</div>" +
             "</div>"
           ).join("")
@@ -1464,10 +1473,10 @@
         '<section class="qbox">' +
           '<div class="q-meta"><span class="q-tag ' + q.type + '">' + tInfo.ico + " " + esc(q.tag) + '</span><span>' + (a.combo >= 2 ? "🔥 " + a.combo + "连击" : esc(q.chNum)) + "</span></div>" +
           (q.type === "listening" ? '<div style="margin-bottom:10px"><button class="btn primary sm" id="btn-arc-play">🔊 播放录音</button> <span style="font-size:12.5px;color:#64748b;margin-left:6px">(' + esc(q.audioText) + ")</span></div>" : "") +
-          (q.type === "dialogue" ? '<div style="background:#fdf2f8;padding:9px 12px;border-radius:12px;margin-bottom:10px;font-weight:800">' + esc(q.speakerA) + ": " + esc(q.lineA) + (S.cnGuide ? '<div style="font-size:12px;color:#64748b;font-weight:600">' + esc(q.lineACn) + "</div>" : "") + "</div>" : "") +
+          (q.type === "dialogue" ? '<div style="background:#fdf2f8;padding:9px 12px;border-radius:12px;margin-bottom:10px;font-weight:800">' + esc(q.speakerA) + ": " + esc(q.lineA) + (S.cnGuide && q.cnGuide ? '<div style="font-size:12px;color:#64748b;font-weight:600">' + esc(q.lineACn) + "</div>" : "") + "</div>" : "") +
           (q.type === "reading" ? '<div style="background:#f0fdf4;padding:9px 12px;border-radius:12px;margin-bottom:10px;font-size:13.5px;white-space:pre-line">' + esc(q.passage) + "</div>" : "") +
+          '<p class="q-stem" lang="en">' + esc(q.q) + "</p>" +
           (S.cnGuide && q.cnGuide ? '<div class="cn-guide">💡 ' + esc(q.cnGuide) + "</div>" : "") +
-          '<p class="q-stem">' + esc(q.q) + "</p>" +
           '<div class="opts">' +
             q.opts.map((opt, i) => {
               let cls = "opt";
