@@ -600,7 +600,7 @@
         '<section class="hero">' +
           '<div style="flex-shrink:0">' + mascotSvg("happy", 82) + "</div>" +
           '<div class="hero-info">' +
-            '<h1 class="hero-title">三年级上册英语闯关 <span class="pill" style="font-size:11px">人教PEP 2024新版</span></h1>' +
+            '<h1 class="hero-title">三年级上册英语闯关 <span class="pill" style="font-size:11px">人教PEP 2024新版</span> <span class="ver-badge">v3 语音版</span></h1>' +
             '<p class="hero-sub">跟着小狐狸 Pip 边学边玩！覆盖全书 6 大单元 + 总复习，包含<b>听力、阅读、单词、对话、问答</b>五大题型，配有贴心中文指引。</p>' +
             '<div class="xp-row">' +
               '<span>Lv.' + lv.cur.lv + " " + esc(lv.cur.name) + "</span>" +
