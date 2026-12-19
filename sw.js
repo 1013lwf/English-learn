@@ -1,9 +1,10 @@
-const CACHE_NAME = "english-learn-v1";
+const CACHE_NAME = "english-learn-v2";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./chapters.js",
+  "./audio-manifest.js",
   "./app.js",
   "./manifest.json",
   "./icon-192.png",
@@ -25,13 +26,45 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+function isAudio(url) {
+  return /\/audio\/[^/]+\.mp3$/.test(url.pathname);
+}
+
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // 朗读音频：Range 请求（iOS Safari 播放 MP3 会发 Range）直接走网络，不缓存 206 分片响应；
+  // 普通请求：缓存优先，未命中则联网并在成功（200）后按需缓存。
+  if (isAudio(url)) {
+    if (req.headers.has("range")) {
+      e.respondWith(fetch(req));
+      return;
+    }
+    e.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((resp) => {
+            if (resp && resp.status === 200) cache.put(req, resp.clone()).catch(() => {});
+            return resp;
+          });
+        })
+      )
+    );
+    return;
+  }
+
+  // 页面与脚本：网络优先，保证更新（如语音修复）能及时生效；离线时回退缓存
   e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request).then((resp) => {
-      const clone = resp.clone();
-      caches.open(CACHE_NAME).then((c) => c.put(e.request, clone)).catch(() => {});
+    fetch(req).then((resp) => {
+      if (resp && resp.status === 200) {
+        const clone = resp.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+      }
       return resp;
-    }).catch(() => caches.match("./index.html")))
+    }).catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
   );
 });

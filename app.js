@@ -153,7 +153,9 @@
     }
   };
 
-  // ---------- 英语语音朗读引擎 (Web Speech API) ----------
+  // ---------- 英语语音朗读引擎（预生成 MP3 为主，Web Speech API 仅兜底） ----------
+  // 预生成 MP3 可在 iOS Safari / 微信内置浏览器 / 安卓 / 桌面稳定播放；
+  // 旧版只用 speechSynthesis，在微信、部分安卓浏览器上没有英语语音或被静默拦截，导致“没声音”。
   let enVoice = null;
   let ttsAvailable = typeof window !== "undefined" && "speechSynthesis" in window;
 
@@ -174,14 +176,120 @@
     window.speechSynthesis.onvoiceschanged = pickVoice;
   }
 
-  function speakEn(text, rateOverride, btnEl) {
-    if (!text) return;
-    if (S.muted) {
-      showToast("🔇 当前已静音，点右上角小喇叭可开启语音");
-      return;
+  const AUDIO_MANIFEST = (typeof window !== "undefined" && window.AUDIO_MANIFEST) || {};
+  // 0.05 秒静音 WAV，用于在用户首次点击时解锁音频（iOS / 微信要求在手势中播放一次）
+  const SILENT_WAV =
+    "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
+  let voicePlayer = null;
+  let audioUnlocked = false;
+  let speakToken = 0;
+  let speakingBtn = null;
+  let speakWatchdog = null;
+
+  function getVoicePlayer() {
+    if (voicePlayer) return voicePlayer;
+    try {
+      voicePlayer = new Audio();
+      voicePlayer.preload = "auto";
+      voicePlayer.playsInline = true;
+      voicePlayer.setAttribute("playsinline", "");
+      voicePlayer.setAttribute("webkit-playsinline", "");
+      voicePlayer.setAttribute("x5-playsinline", "");
+    } catch {
+      voicePlayer = null;
     }
+    return voicePlayer;
+  }
+
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    const p = getVoicePlayer();
+    if (!p) return;
+    // 只在空闲时用静音片段解锁，避免打断正在播放的朗读
+    if (p.getAttribute("data-busy") === "1") { audioUnlocked = true; return; }
+    try {
+      p.src = SILENT_WAV;
+      const pr = p.play();
+      if (pr && pr.then) {
+        pr.then(() => {
+          audioUnlocked = true;
+          if (p.getAttribute("data-busy") !== "1") { try { p.pause(); } catch {} }
+        }).catch(() => {});
+      } else {
+        audioUnlocked = true;
+      }
+    } catch {}
+  }
+  if (typeof document !== "undefined") {
+    ["touchstart", "touchend", "pointerdown", "mousedown", "click", "keydown"].forEach((ev) => {
+      document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+    });
+    // 微信内置浏览器：通过 WeixinJSBridge 再解锁一次
+    const wxUnlock = () => { audioUnlocked = false; unlockAudio(); };
+    if (window.WeixinJSBridge) {
+      try { window.WeixinJSBridge.invoke("getNetworkType", {}, wxUnlock); } catch {}
+    } else {
+      document.addEventListener("WeixinJSBridgeReady", () => {
+        try { window.WeixinJSBridge.invoke("getNetworkType", {}, wxUnlock); } catch {}
+      }, false);
+    }
+  }
+
+  function normalizeSpeechText(text) {
+    return String(text == null ? "" : text).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  function findAudioSrc(text) {
+    const key = normalizeSpeechText(text);
+    if (AUDIO_MANIFEST[key]) return AUDIO_MANIFEST[key];
+    // 宽松匹配：忽略大小写与结尾标点差异
+    const loose = (s) => s.toLowerCase().replace(/[\s.,!?;:…]+$/g, "").trim();
+    const lk = loose(key);
+    for (const k in AUDIO_MANIFEST) {
+      if (loose(k) === lk) return AUDIO_MANIFEST[k];
+    }
+    return null;
+  }
+
+  function clearSpeakingUI() {
+    if (speakWatchdog) { clearTimeout(speakWatchdog); speakWatchdog = null; }
+    if (speakingBtn) {
+      try { speakingBtn.classList.remove("speaking"); } catch {}
+      speakingBtn = null;
+    }
+    document.querySelectorAll(".speaking").forEach((el) => el.classList.remove("speaking"));
+  }
+
+  function markSpeaking(btnEl, token) {
+    clearSpeakingUI();
+    if (btnEl) {
+      speakingBtn = btnEl;
+      btnEl.classList.add("speaking");
+    }
+    // 兜底：最长 60 秒后清除高亮，防止个别浏览器不触发 ended
+    speakWatchdog = setTimeout(() => { if (token === speakToken) clearSpeakingUI(); }, 60000);
+  }
+
+  function stopSpeech() {
+    speakToken++;
+    if (voicePlayer) {
+      try {
+        voicePlayer.pause();
+        voicePlayer.removeAttribute("data-busy");
+      } catch {}
+    }
+    if (ttsAvailable) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    clearSpeakingUI();
+  }
+
+  function speakWithTTS(text, rate, btnEl, token) {
     if (!ttsAvailable) {
-      showToast("📢 当前浏览器不支持语音朗读，可点“看原文”查看");
+      if (token === speakToken) {
+        clearSpeakingUI();
+        showToast("📢 语音暂时无法播放，可点“看原文”查看");
+      }
       return;
     }
     try {
@@ -189,23 +297,81 @@
       const u = new SpeechSynthesisUtterance(String(text));
       u.lang = (enVoice && enVoice.lang) || "en-US";
       if (enVoice) u.voice = enVoice;
-      u.rate = rateOverride || S.speechRate || 0.92;
+      u.rate = rate;
       u.pitch = 1.02;
-      if (btnEl) {
-        btnEl.classList.add("speaking");
-        const done = () => btnEl.classList.remove("speaking");
-        u.onend = done;
-        u.onerror = done;
-      }
+      let started = false;
+      u.onstart = () => { started = true; };
+      const done = () => { if (token === speakToken) clearSpeakingUI(); };
+      u.onend = done;
+      u.onerror = done;
+      if (btnEl) markSpeaking(btnEl, token);
       window.speechSynthesis.speak(u);
+      // 某些浏览器（微信/无英语语音的安卓）speak 后既不出声也不报错：检测并提示
+      setTimeout(() => {
+        if (token !== speakToken || started) return;
+        let speaking = false;
+        try { speaking = window.speechSynthesis.speaking || window.speechSynthesis.pending; } catch {}
+        if (!speaking) {
+          clearSpeakingUI();
+          showToast("📢 语音暂时无法播放，请检查音量或点“看原文”");
+        }
+      }, 1500);
     } catch {
+      clearSpeakingUI();
       showToast("📢 语音播放暂不可用，可查看原文继续答题");
     }
   }
 
-  function stopSpeech() {
-    if (ttsAvailable) {
-      try { window.speechSynthesis.cancel(); } catch {}
+  // rateOverride：沿用旧调用约定。>= 0.8 或空 → 正常语速 1.0；< 0.8（慢速听 0.68）→ 0.72
+  function speakEn(text, rateOverride, btnEl) {
+    if (!text) return;
+    if (S.muted) {
+      showToast("🔇 当前已静音，点右上角小喇叭可开启语音");
+      return;
+    }
+    stopSpeech();
+    const token = speakToken;
+    const slow = typeof rateOverride === "number" && rateOverride < 0.8;
+    const src = findAudioSrc(text);
+    const p = src ? getVoicePlayer() : null;
+
+    if (!p) {
+      speakWithTTS(text, slow ? 0.7 : (rateOverride || S.speechRate || 0.92), btnEl, token);
+      return;
+    }
+
+    let fellBack = false;
+    const fallback = () => {
+      if (fellBack || token !== speakToken) return;
+      fellBack = true;
+      try { p.pause(); p.removeAttribute("data-busy"); } catch {}
+      speakWithTTS(text, slow ? 0.7 : (rateOverride || S.speechRate || 0.92), btnEl, token);
+    };
+
+    try {
+      p.setAttribute("data-busy", "1");
+      p.onended = () => {
+        if (token !== speakToken) return;
+        p.removeAttribute("data-busy");
+        clearSpeakingUI();
+      };
+      p.onerror = fallback;
+      p.src = src;
+      p.playbackRate = slow ? 0.72 : 1.0;
+      try { p.preservesPitch = true; p.mozPreservesPitch = true; p.webkitPreservesPitch = true; } catch {}
+      if (btnEl) markSpeaking(btnEl, token);
+      const pr = p.play();
+      audioUnlocked = true;
+      if (pr && pr.catch) {
+        pr.catch((err) => {
+          if (token !== speakToken) return;
+          // 被新的播放请求打断（AbortError）不算失败
+          if (err && err.name === "AbortError") return;
+          fallback();
+        });
+      }
+    } catch {
+      fallback();
     }
   }
 
@@ -305,7 +471,7 @@
 
   function extractEnglishForSpeech(str) {
     const s = String(str || "").replace(/[（(][^）)]*[）)]/g, " ").trim();
-    return /[A-Za-z]{2,}/.test(s) ? s.replace(/[^ -~]/g, " ").replace(/s+/g, " ").trim() : "";
+    return /[A-Za-z]{2,}/.test(s) ? s.replace(/[^ -~]/g, " ").replace(/\s+/g, " ").trim() : "";
   }
 
   function prepareQuestion(raw) {
@@ -865,7 +1031,7 @@
     const playBtn = document.getElementById("btn-play-audio");
     if (playBtn) playBtn.onclick = () => speakEn(q.audioText, 0.92, playBtn);
     const slowBtn = document.getElementById("btn-play-slow");
-    if (slowBtn) slowBtn.onclick = () => speakEn(q.audioText, 0.68, playBtn || slowBtn);
+    if (slowBtn) slowBtn.onclick = () => speakEn(q.audioText, 0.68, slowBtn);
     const trBtn = document.getElementById("btn-toggle-tr");
     if (trBtn) trBtn.onclick = () => { quiz.showTranscript = !quiz.showTranscript; renderQuiz(); };
 
