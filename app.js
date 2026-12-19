@@ -608,7 +608,7 @@
         '<section class="hero">' +
           '<div style="flex-shrink:0">' + mascotSvg("happy", 82) + "</div>" +
           '<div class="hero-info">' +
-            '<h1 class="hero-title">三年级上册英语闯关 <span class="pill" style="font-size:11px">人教PEP 2024新版</span> <span class="version-badge">v4 英文题干语音版</span></h1>' +
+            '<h1 class="hero-title">三年级上册英语闯关 <span class="pill" style="font-size:11px">人教PEP 2024新版</span> <span class="version-badge">v5 可回看上一题</span></h1>' +
             '<p class="hero-sub">跟着小狐狸 Pip 边学边玩！覆盖全书 6 大单元 + 总复习，包含<b>听力、阅读、单词、对话、问答</b>五大题型，配有贴心中文指引。</p>' +
             '<div class="xp-row">' +
               '<span>Lv.' + lv.cur.lv + " " + esc(lv.cur.name) + "</span>" +
@@ -842,19 +842,77 @@
       showTranscript: false,
       showReadingCn: false,
       spellPick: [],
-      done: false
+      done: false,
+      records: [],
+      reviewIdx: null
     }, cfg);
     renderQuiz();
+  }
+
+  function isQuizReviewing() {
+    return !!(quiz && quiz.reviewIdx != null && quiz.reviewIdx !== quiz.idx);
+  }
+
+  function snapshotQuizRecord() {
+    return {
+      answered: !!quiz.answered,
+      chosen: quiz.chosen,
+      isCorrect: !!quiz.isCorrect,
+      showHint: !!quiz.showHint,
+      showTranscript: !!quiz.showTranscript,
+      showReadingCn: !!quiz.showReadingCn,
+      spellPick: (quiz.spellPick || []).map((t) => ({ id: t.id, ch: t.ch }))
+    };
+  }
+
+  function quizViewState() {
+    if (isQuizReviewing()) {
+      const rec = quiz.records[quiz.reviewIdx] || {};
+      return {
+        idx: quiz.reviewIdx,
+        reviewing: true,
+        answered: true,
+        chosen: rec.chosen == null ? -1 : rec.chosen,
+        isCorrect: !!rec.isCorrect,
+        showHint: !!rec.showHint,
+        showTranscript: !!rec.showTranscript,
+        showReadingCn: !!rec.showReadingCn,
+        spellPick: rec.spellPick || []
+      };
+    }
+    return {
+      idx: quiz.idx,
+      reviewing: false,
+      answered: !!quiz.answered,
+      chosen: quiz.chosen,
+      isCorrect: !!quiz.isCorrect,
+      showHint: !!quiz.showHint,
+      showTranscript: !!quiz.showTranscript,
+      showReadingCn: !!quiz.showReadingCn,
+      spellPick: quiz.spellPick || []
+    };
+  }
+
+  function setQuizViewFlag(key, value) {
+    if (isQuizReviewing()) {
+      const rec = quiz.records[quiz.reviewIdx];
+      if (rec) rec[key] = value;
+      return;
+    }
+    quiz[key] = value;
+    if (quiz.answered && quiz.records[quiz.idx]) quiz.records[quiz.idx][key] = value;
   }
 
   function renderQuiz() {
     if (!quiz) return renderMenu();
     if (quiz.done) return renderQuizResult();
 
-    const q = quiz.questions[quiz.idx];
+    const vs = quizViewState();
+    const q = quiz.questions[vs.idx];
     const pct = Math.round(((quiz.idx + (quiz.answered ? 1 : 0)) / quiz.questions.length) * 100);
     const tInfo = TYPE_INFO[q.type] || { ico: "📝", name: "练习" };
     const letters = ["A", "B", "C", "D"];
+    const canPrev = vs.reviewing ? vs.idx > 0 : quiz.idx > 0;
 
     // Per-type rich widget
     let widgetHtml = "";
@@ -865,11 +923,11 @@
           '<div class="listen-controls">' +
             '<button class="btn primary" id="btn-play-audio"><span class="wave-bars"><span></span><span></span><span></span></span>🔊 播放英语录音</button>' +
             '<button class="btn soft sm" id="btn-play-slow">🐢 慢速听</button>' +
-            '<button class="btn soft sm" id="btn-toggle-tr">' + (quiz.showTranscript || quiz.answered ? "🙈 隐藏原文" : "👀 看听力原文") + "</button>" +
+            '<button class="btn soft sm" id="btn-toggle-tr">' + (vs.showTranscript || vs.answered ? "🙈 隐藏原文" : "👀 看听力原文") + "</button>" +
           "</div>" +
           '<div style="font-size:12px;color:#6d28d9">提示：可以多听几遍；如果设备没声音，点“看听力原文”也能答题哦！</div>' +
-          ((quiz.showTranscript || quiz.answered)
-            ? '<div class="transcript-box"><b>🎧 录音原文：</b>' + esc(q.audioText) + ((S.cnGuide && q.cnGuide) || quiz.answered ? '<div style="font-size:12.5px;color:#64748b;margin-top:3px">中文：' + esc(q.audioCn) + "</div>" : "") + "</div>"
+          ((vs.showTranscript || vs.answered)
+            ? '<div class="transcript-box"><b>🎧 录音原文：</b>' + esc(q.audioText) + ((S.cnGuide && q.cnGuide) || vs.answered ? '<div style="font-size:12.5px;color:#64748b;margin-top:3px">中文：' + esc(q.audioCn) + "</div>" : "") + "</div>"
             : "") +
         "</div>";
     } else if (q.type === "reading") {
@@ -879,14 +937,14 @@
             '<span>📖 ' + esc(q.passageTitle || "短文阅读") + "</span>" +
             '<div style="display:flex;gap:6px">' +
               '<button class="btn soft xs" id="btn-read-passage">🔊 朗读短文</button>' +
-              '<button class="btn soft xs" id="btn-toggle-rcn">' + (quiz.showReadingCn ? "收起翻译" : "💡 中文翻译") + "</button>" +
+              '<button class="btn soft xs" id="btn-toggle-rcn">' + (vs.showReadingCn ? "收起翻译" : "💡 中文翻译") + "</button>" +
             "</div>" +
           "</div>" +
           '<div class="reading-body">' + esc(q.passage) + "</div>" +
-          (quiz.showReadingCn ? '<div class="reading-cn"><b>中文参考：</b>' + esc(q.passageCn) + "</div>" : "") +
+          (vs.showReadingCn ? '<div class="reading-cn"><b>中文参考：</b>' + esc(q.passageCn) + "</div>" : "") +
         "</div>";
     } else if (q.type === "dialogue") {
-      const replyText = quiz.answered ? q.opts[q.ans] : "(Choose the best reply.)";
+      const replyText = vs.answered ? q.opts[q.ans] : "(Choose the best reply.)";
       widgetHtml =
         '<div class="dialogue-box">' +
           '<div class="bubble-row">' +
@@ -901,7 +959,7 @@
             '<div class="avatar-badge">' + (q.avatarB || "👧") + "</div>" +
             '<div class="bubble">' +
               '<div class="bubble-speaker">' + esc(q.speakerB || "B") + "</div>" +
-              '<div class="bubble-en" style="' + (quiz.answered ? "color:#047857" : "color:#64748b;font-weight:600") + '">' + esc(replyText) + "</div>" +
+              '<div class="bubble-en" style="' + (vs.answered ? "color:#047857" : "color:#64748b;font-weight:600") + '">' + esc(replyText) + "</div>" +
             "</div>" +
           "</div>" +
         "</div>";
@@ -923,13 +981,13 @@
     let answerArea = "";
     if (q.mode === "spell") {
       const targetLen = q.answer.length;
-      const usedIds = new Set(quiz.spellPick.map((p) => p.id));
+      const usedIds = new Set(vs.spellPick.map((p) => p.id));
       const slotsHtml = [];
       for (let i = 0; i < targetLen; i++) {
-        const picked = quiz.spellPick[i];
+        const picked = vs.spellPick[i];
         let cls = "spell-slot";
         if (picked) cls += " filled";
-        if (quiz.answered) cls += quiz.isCorrect ? " correct" : " wrong";
+        if (vs.answered) cls += vs.isCorrect ? " correct" : " wrong";
         slotsHtml.push('<div class="' + cls + '" data-slot="' + i + '">' + (picked ? esc(picked.ch) : "") + "</div>");
       }
       answerArea =
@@ -940,7 +998,7 @@
             '<button class="btn soft xs" id="btn-speak-spell">🔊 听发音</button>' +
           "</div>" +
           '<div class="spell-slots">' + slotsHtml.join("") + "</div>" +
-          (!quiz.answered ? (
+          (!vs.answered ? (
             '<div class="spell-bank">' +
               q.tiles.map((t) =>
                 '<button class="tile-btn' + (usedIds.has(t.id) ? " used" : "") + '" data-tile="' + t.id + '">' + esc(t.ch) + "</button>"
@@ -949,10 +1007,11 @@
             '<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">' +
               '<button class="btn soft sm" id="btn-spell-back">↩ 退格</button>' +
               '<button class="btn soft sm" id="btn-spell-clear">🗑 清空</button>' +
-              '<button class="btn green sm" id="btn-spell-submit" ' + (quiz.spellPick.length === targetLen ? "" : "disabled") + ">✅ 提交拼写</button>" +
+              '<button class="btn green sm" id="btn-spell-submit" ' + (vs.spellPick.length === targetLen ? "" : "disabled") + ">✅ 提交拼写</button>" +
             "</div>"
           ) : (
-            '<div style="font-size:15px;font-weight:800;color:#047857">正确拼写：' + esc(q.answer) + "</div>"
+            '<div style="font-size:15px;font-weight:800;color:#047857">正确拼写：' + esc(q.answer) + "</div>" +
+            (vs.spellPick.length ? '<div class="spell-yours">你的拼写：' + esc(vs.spellPick.map((t) => t.ch).join("")) + "</div>" : "")
           )) +
         "</div>";
     } else {
@@ -960,14 +1019,14 @@
         '<div class="opts">' +
           q.opts.map((opt, i) => {
             let cls = "opt";
-            if (quiz.answered) {
+            if (vs.answered) {
               if (i === q.ans) cls += " correct";
-              else if (i === quiz.chosen) cls += " wrong";
+              else if (i === vs.chosen) cls += " wrong";
             }
             const enSp = extractEnglishForSpeech(opt);
             return (
               '<div class="opt-row">' +
-                '<button class="' + cls + '" data-opt="' + i + '" ' + (quiz.answered ? "disabled" : "") + '>' +
+                '<button class="' + cls + '" data-opt="' + i + '" ' + (vs.answered ? "disabled" : "") + '>' +
                   '<span class="opt-letter">' + letters[i] + "</span>" +
                   '<span>' + esc(opt) + "</span>" +
                 "</button>" +
@@ -977,6 +1036,19 @@
           }).join("") +
         "</div>";
     }
+
+    const prevBtnHtml = canPrev ? '<button class="btn soft sm" id="btn-prev-q">← 上一题</button>' : "";
+    let rightActionHtml = "<span></span>";
+    if (vs.reviewing) {
+      const atLatestReviewed = vs.idx + 1 >= quiz.idx;
+      rightActionHtml = '<button class="btn primary" id="btn-review-next">' + (atLatestReviewed ? "回到当前题 →" : "下一题 →") + "</button>";
+    } else if (vs.answered) {
+      rightActionHtml = '<button class="btn primary" id="btn-next">' + (quiz.idx + 1 < quiz.questions.length ? "下一题 →" : "🏆 查看闯关成绩") + "</button>";
+    }
+
+    const progressLabel = vs.reviewing
+      ? ("回看第 " + (vs.idx + 1) + " 题 · 当前第 " + (quiz.idx + 1) + " / " + quiz.questions.length + " 题")
+      : ("第 " + (quiz.idx + 1) + " / " + quiz.questions.length + " 题");
 
     root.innerHTML =
       header() +
@@ -989,10 +1061,11 @@
 
         '<div class="progress-wrap">' +
           '<div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
-          '<span class="progress-txt">第 ' + (quiz.idx + 1) + " / " + quiz.questions.length + " 题</span>" +
+          '<span class="progress-txt">' + progressLabel + "</span>" +
         "</div>" +
 
-        '<section class="qbox">' +
+        '<section class="qbox' + (vs.reviewing ? " reviewing" : "") + '">' +
+          (vs.reviewing ? '<div class="review-banner">📖 回看模式：只看当时的作答和解析，不会重复计分</div>' : "") +
           '<div class="q-meta">' +
             '<span class="q-tag ' + q.type + '">' + tInfo.ico + " " + esc(q.tag || tInfo.name) + "</span>" +
             '<span style="font-size:12px;color:#64748b">' + esc(q.chNum || "") + "</span>" +
@@ -1011,19 +1084,21 @@
 
           answerArea +
 
-          (quiz.showHint && !quiz.answered && q.hint ? '<div class="hint-box">🌟 <b>小提示：</b>' + esc(q.hint) + "</div>" : "") +
+          (vs.showHint && !vs.answered && q.hint ? '<div class="hint-box">🌟 <b>小提示：</b>' + esc(q.hint) + "</div>" : "") +
 
-          (quiz.answered ? (
-            '<div class="feedback ' + (quiz.isCorrect ? "ok" : "no") + '">' +
-              '<div style="font-weight:900;margin-bottom:4px">' + (quiz.isCorrect ? "🎉 太棒了！回答正确！+10 XP" : "💪 没关系，我们记住它！（已加入错题怪兽本）") + "</div>" +
+          (vs.answered ? (
+            '<div class="feedback ' + (vs.isCorrect ? "ok" : "no") + '">' +
+              '<div style="font-weight:900;margin-bottom:4px">' + (vs.isCorrect ? (vs.reviewing ? "🎉 当时答对了！" : "🎉 太棒了！回答正确！+10 XP") : (vs.reviewing ? "💪 当时这题答错了，我们再记住它！" : "💪 没关系，我们记住它！（已加入错题怪兽本）")) + "</div>" +
               '<div><b>解析：</b>' + esc(q.explain) + "</div>" +
             "</div>"
           ) : "") +
 
           '<div class="q-actions">' +
-            (!quiz.answered
-              ? '<button class="btn soft sm" id="btn-hint">💡 看提示</button><span></span>'
-              : '<span></span><button class="btn primary" id="btn-next">' + (quiz.idx + 1 < quiz.questions.length ? "下一题 →" : "🏆 查看闯关成绩") + "</button>") +
+            '<div class="q-nav-left">' +
+              prevBtnHtml +
+              (!vs.reviewing && !vs.answered ? '<button class="btn soft sm" id="btn-hint">💡 看提示</button>' : "") +
+            "</div>" +
+            '<div class="q-nav-right">' + rightActionHtml + "</div>" +
           "</div>" +
         "</section>" +
       "</main>";
@@ -1042,12 +1117,12 @@
     const slowBtn = document.getElementById("btn-play-slow");
     if (slowBtn) slowBtn.onclick = () => speakEn(q.audioText, 0.68, slowBtn);
     const trBtn = document.getElementById("btn-toggle-tr");
-    if (trBtn) trBtn.onclick = () => { quiz.showTranscript = !quiz.showTranscript; renderQuiz(); };
+    if (trBtn) trBtn.onclick = () => { setQuizViewFlag("showTranscript", !vs.showTranscript); renderQuiz(); };
 
     const readPBtn = document.getElementById("btn-read-passage");
     if (readPBtn) readPBtn.onclick = () => speakEn((q.passage || "").replace(/\n/g, " "), 0.88, readPBtn);
     const rcnBtn = document.getElementById("btn-toggle-rcn");
-    if (rcnBtn) rcnBtn.onclick = () => { quiz.showReadingCn = !quiz.showReadingCn; renderQuiz(); };
+    if (rcnBtn) rcnBtn.onclick = () => { setQuizViewFlag("showReadingCn", !vs.showReadingCn); renderQuiz(); };
 
     const lineBtn = document.getElementById("btn-speak-line");
     if (lineBtn) lineBtn.onclick = () => speakEn(q.lineA, 0.9, lineBtn);
@@ -1065,14 +1140,14 @@
     // MCQ selection
     root.querySelectorAll("[data-opt]").forEach((el) => {
       el.onclick = () => {
-        if (quiz.answered) return;
+        if (vs.reviewing || quiz.answered) return;
         const chosen = Number(el.getAttribute("data-opt"));
         submitAnswer(chosen === q.ans, chosen);
       };
     });
 
     // Spelling tile interaction
-    if (q.mode === "spell" && !quiz.answered) {
+    if (q.mode === "spell" && !vs.answered && !vs.reviewing) {
       root.querySelectorAll("[data-tile]").forEach((el) => {
         el.onclick = () => {
           const tid = Number(el.getAttribute("data-tile"));
@@ -1107,8 +1182,32 @@
     const hintBtn = document.getElementById("btn-hint");
     if (hintBtn) hintBtn.onclick = () => { SFX.click(); quiz.showHint = true; renderQuiz(); };
 
+    const prevBtn = document.getElementById("btn-prev-q");
+    if (prevBtn) prevBtn.onclick = () => {
+      stopSpeech();
+      SFX.click();
+      if (quiz.reviewIdx == null) {
+        if (quiz.idx <= 0) return;
+        quiz.reviewIdx = quiz.idx - 1;
+      } else if (quiz.reviewIdx > 0) {
+        quiz.reviewIdx--;
+      }
+      renderQuiz();
+    };
+
+    const reviewNextBtn = document.getElementById("btn-review-next");
+    if (reviewNextBtn) reviewNextBtn.onclick = () => {
+      stopSpeech();
+      SFX.click();
+      if (quiz.reviewIdx == null) return;
+      if (quiz.reviewIdx + 1 < quiz.idx) quiz.reviewIdx++;
+      else quiz.reviewIdx = null;
+      renderQuiz();
+    };
+
     const nextBtn = document.getElementById("btn-next");
     if (nextBtn) nextBtn.onclick = () => {
+      if (isQuizReviewing()) return;
       stopSpeech();
       SFX.click();
       if (quiz.idx + 1 < quiz.questions.length) {
@@ -1120,6 +1219,7 @@
         quiz.showTranscript = false;
         quiz.showReadingCn = false;
         quiz.spellPick = [];
+        quiz.reviewIdx = null;
         renderQuiz();
       } else {
         finishQuiz();
@@ -1128,6 +1228,7 @@
   }
 
   function submitAnswer(isCorrect, chosenIdx) {
+    if (!quiz || quiz.done || isQuizReviewing() || quiz.answered) return;
     const q = quiz.questions[quiz.idx];
     quiz.answered = true;
     quiz.chosen = chosenIdx;
@@ -1164,11 +1265,13 @@
         lastWrong: Date.now()
       };
     }
+    quiz.records[quiz.idx] = snapshotQuizRecord();
     saveState();
     renderQuiz();
   }
 
   function finishQuiz() {
+    if (!quiz || isQuizReviewing()) return;
     quiz.done = true;
     const total = quiz.questions.length;
     const acc = Math.round((quiz.correct / total) * 100);

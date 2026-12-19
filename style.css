@@ -813,6 +813,35 @@ main {
   gap: 8px;
   flex-wrap: wrap;
 }
+.q-nav-left, .q-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.q-nav-right { margin-left: auto; }
+.review-banner {
+  background: #f5f3ff;
+  border: 1.5px solid #c4b5fd;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5b21b6;
+  line-height: 1.45;
+}
+.qbox.reviewing {
+  border-color: #c4b5fd;
+  box-shadow: 0 8px 24px rgba(109, 40, 217, 0.08);
+}
+.spell-yours {
+  margin-top: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #475569;
+}
 .hint-box {
   margin-top: 10px;
   background: #eff6ff;
@@ -935,6 +964,12 @@ main {
   .hero-title { font-size: 18px; }
   .quick-bar { gap: 6px; }
   .brand { font-size: 15px; }
+  .progress-wrap { flex-wrap: wrap; }
+  .progress-txt { white-space: normal; }
+  .q-actions { align-items: stretch; }
+  .q-nav-left, .q-nav-right { width: 100%; }
+  .q-nav-right { margin-left: 0; justify-content: flex-end; }
+  .q-nav-left .btn, .q-nav-right .btn { flex: 1 1 auto; }
 }
 
 /* 朗读播放中的按钮反馈 */
