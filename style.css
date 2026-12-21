@@ -199,6 +199,39 @@ main {
   transition: width .3s ease;
 }
 
+/* 今日学习反馈入口 */
+.daily-entry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(135deg, #fff 0%, #eff6ff 55%, #fffbeb 100%);
+  border: 2px solid #93c5fd;
+  border-radius: 18px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  box-shadow: 0 6px 16px rgba(29, 111, 165, 0.1);
+  transition: transform .12s, border-color .15s, box-shadow .15s;
+}
+.daily-entry:hover { border-color: #60a5fa; box-shadow: 0 8px 20px rgba(29, 111, 165, 0.14); }
+.daily-entry:active { transform: scale(0.98); }
+.daily-entry-ico { font-size: 28px; line-height: 1; flex-shrink: 0; }
+.daily-entry-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.daily-entry-title { font-size: 16px; font-weight: 900; color: #0c4a6e; }
+.daily-entry-sub { font-size: 12.5px; font-weight: 700; color: #475569; }
+.daily-entry-count {
+  flex-shrink: 0;
+  background: #1d6fa5;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 6px 10px;
+}
+
 /* 快捷入口条 */
 .quick-bar {
   display: grid;
@@ -970,6 +1003,112 @@ main {
   .q-nav-left, .q-nav-right { width: 100%; }
   .q-nav-right { margin-left: 0; justify-content: flex-end; }
   .q-nav-left .btn, .q-nav-right .btn { flex: 1 1 auto; }
+}
+
+/* 今日学习反馈弹窗 */
+.fb-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow: auto;
+}
+.fb-modal {
+  width: min(520px, 100%);
+  max-height: min(88vh, 760px);
+  overflow: hidden;
+  background: #fff;
+  border: 2px solid #bae6fd;
+  border-radius: 22px;
+  padding: 16px 16px 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+}
+.fb-body {
+  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+.fb-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fb-hd h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: #0c4a6e;
+}
+.fb-date {
+  margin: 6px 0 12px;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 700;
+}
+.fb-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.fb-block {
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.fb-block h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 900;
+}
+.fb-block ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.fb-block li {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #334155;
+  margin: 0 0 4px;
+}
+.fb-good { background: #ecfdf5; border: 1.5px solid #6ee7b7; }
+.fb-good h3 { color: #047857; }
+.fb-weak { background: #fff7ed; border: 1.5px solid #fdba74; }
+.fb-weak h3 { color: #c2410c; }
+.fb-boost { background: #eff6ff; border: 1.5px solid #93c5fd; }
+.fb-boost h3 { color: #1d4ed8; }
+.fb-empty p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475569;
+  text-align: center;
+}
+.fb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  flex-shrink: 0;
+  background: #fff;
+}
+.fb-actions .btn { flex: 1 1 auto; }
+
+@media (max-width: 560px) {
+  .fb-overlay { align-items: flex-end; padding: 10px; }
+  .fb-modal { max-height: 92vh; border-radius: 20px 20px 16px 16px; }
+  .fb-block { padding: 8px 10px; }
+  .fb-block li { font-size: 12.5px; }
+  .daily-entry { padding: 11px 12px; }
+  .daily-entry-title { font-size: 15px; }
 }
 
 /* 朗读播放中的按钮反馈 */

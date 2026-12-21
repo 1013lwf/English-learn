@@ -1,5 +1,5 @@
-const CACHE_NAME = "english-learn-v5";
-const ASSET_VER = "5";
+const CACHE_NAME = "english-learn-v6";
+const ASSET_VER = "20261221-2";
 const ASSETS = [
   "./",
   "./index.html",
