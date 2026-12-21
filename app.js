@@ -144,7 +144,7 @@
     };
   }
 
-  function recordDailyAnswer(q, isCorrect) {
+  function recordDailyAnswer(q, isCorrect, unitId) {
     if (!q) return;
     pruneDailyLog();
     const date = localDateKey();
@@ -159,12 +159,16 @@
     if (isCorrect) day.correct = (day.correct || 0) + 1;
     else day.wrong = (day.wrong || 0) + 1;
     bumpBucket(day.byType, q.type || "mixed", isCorrect);
-    bumpBucket(day.byUnit, q.chId || "unknown", isCorrect);
+    bumpBucket(day.byUnit, q.chId || unitId || "unknown", isCorrect);
     if (q.mode === "spell") bumpBucket(day.byModule, "spell", isCorrect);
     if (/自然拼读|字母/.test(String(q.tag || ""))) bumpBucket(day.byModule, "phonics", isCorrect);
   }
 
-  pruneDailyLog();
+  (function persistPrunedDailyLog() {
+    const before = JSON.stringify(S.dailyLog || {});
+    pruneDailyLog();
+    if (JSON.stringify(S.dailyLog) !== before) saveState();
+  })();
 
   function getLevel(xp) {
     let cur = LEVELS[0], next = LEVELS[1];
@@ -920,8 +924,10 @@
           '<h2 id="daily-fb-title">📊 今日学习反馈</h2>' +
           '<button class="icon-btn" id="btn-fb-close" title="关闭" aria-label="关闭今日学习反馈">✕</button>' +
         "</div>" +
-        '<p class="fb-date">日期 ' + esc(stats.date) + " · 记录保留最近 7 天</p>" +
-        bodyHtml +
+        '<div class="fb-body">' +
+          '<p class="fb-date">日期 ' + esc(stats.date) + " · 记录保留最近 7 天</p>" +
+          bodyHtml +
+        "</div>" +
         '<div class="fb-actions">' +
           actionHtml +
           '<button class="btn soft sm" id="btn-fb-ok">继续学习</button>' +
@@ -1641,7 +1647,7 @@
         lastWrong: Date.now()
       };
     }
-    recordDailyAnswer(q, isCorrect);
+    recordDailyAnswer(q, isCorrect, quiz.unitId);
     quiz.records[quiz.idx] = snapshotQuizRecord();
     saveState();
     renderQuiz();
@@ -1986,12 +1992,12 @@
           a.score++;
           a.combo++;
           S.xp += 8;
-          recordDailyAnswer(q, true);
+          recordDailyAnswer(q, true, q.chId);
         } else {
           SFX.wrong();
           a.combo = 0;
           a.hearts--;
-          recordDailyAnswer(q, false);
+          recordDailyAnswer(q, false, q.chId);
         }
         saveState();
         renderArcade();
