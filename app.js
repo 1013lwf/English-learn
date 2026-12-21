@@ -73,7 +73,8 @@
       arcadeBest: 0,
       ownedAcc: [],
       equippedAcc: [],
-      badges: []
+      badges: [],
+      dailyLog: {}
     };
   }
 
@@ -91,6 +92,79 @@
   function saveState() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
   }
+
+  // ---------- 今日答题记录（按本地日期，保留最近 7 天） ----------
+  const DAILY_KEEP_DAYS = 7;
+
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  function localDateKey(d) {
+    const x = d || new Date();
+    return x.getFullYear() + "-" + pad2(x.getMonth() + 1) + "-" + pad2(x.getDate());
+  }
+
+  function emptyBucket() {
+    return { answered: 0, correct: 0, wrong: 0 };
+  }
+
+  function bumpBucket(map, key, isCorrect) {
+    if (!key) return;
+    if (!map[key] || typeof map[key] !== "object") map[key] = emptyBucket();
+    map[key].answered = (map[key].answered || 0) + 1;
+    if (isCorrect) map[key].correct = (map[key].correct || 0) + 1;
+    else map[key].wrong = (map[key].wrong || 0) + 1;
+  }
+
+  function pruneDailyLog() {
+    if (!S.dailyLog || typeof S.dailyLog !== "object" || Array.isArray(S.dailyLog)) S.dailyLog = {};
+    const keep = {};
+    const now = new Date();
+    for (let i = 0; i < DAILY_KEEP_DAYS; i++) {
+      keep[localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i))] = true;
+    }
+    Object.keys(S.dailyLog).forEach((k) => {
+      if (!keep[k]) delete S.dailyLog[k];
+    });
+  }
+
+  function todayStats() {
+    pruneDailyLog();
+    const date = localDateKey();
+    const day = S.dailyLog[date] || {};
+    return {
+      date,
+      answered: day.answered || 0,
+      correct: day.correct || 0,
+      wrong: day.wrong || 0,
+      byType: day.byType && typeof day.byType === "object" ? day.byType : {},
+      byUnit: day.byUnit && typeof day.byUnit === "object" ? day.byUnit : {},
+      byModule: day.byModule && typeof day.byModule === "object" ? day.byModule : {}
+    };
+  }
+
+  function recordDailyAnswer(q, isCorrect) {
+    if (!q) return;
+    pruneDailyLog();
+    const date = localDateKey();
+    if (!S.dailyLog[date] || typeof S.dailyLog[date] !== "object") {
+      S.dailyLog[date] = { answered: 0, correct: 0, wrong: 0, byType: {}, byUnit: {}, byModule: {} };
+    }
+    const day = S.dailyLog[date];
+    if (!day.byType || typeof day.byType !== "object") day.byType = {};
+    if (!day.byUnit || typeof day.byUnit !== "object") day.byUnit = {};
+    if (!day.byModule || typeof day.byModule !== "object") day.byModule = {};
+    day.answered = (day.answered || 0) + 1;
+    if (isCorrect) day.correct = (day.correct || 0) + 1;
+    else day.wrong = (day.wrong || 0) + 1;
+    bumpBucket(day.byType, q.type || "mixed", isCorrect);
+    bumpBucket(day.byUnit, q.chId || "unknown", isCorrect);
+    if (q.mode === "spell") bumpBucket(day.byModule, "spell", isCorrect);
+    if (/自然拼读|字母/.test(String(q.tag || ""))) bumpBucket(day.byModule, "phonics", isCorrect);
+  }
+
+  pruneDailyLog();
 
   function getLevel(xp) {
     let cur = LEVELS[0], next = LEVELS[1];
@@ -594,6 +668,287 @@
     else if (view === "arcade" && arcade) renderArcade();
   }
 
+  // ---------- 今日学习反馈 ----------
+  const MODULE_INFO = {
+    spell: { ico: "🧱", name: "拼写积木" },
+    phonics: { ico: "🔡", name: "字母语音" }
+  };
+
+  const TYPE_ADVICE = {
+    listening: "听力题先点「慢速」听两遍，再跟着录音把整句读出来；听不清的词回到本单元单词卡点读。",
+    reading: "阅读题先点「朗读全文」，用手指着句子找关键词，再对照中文翻译核对意思。",
+    vocab: "单词题先看单元单词卡：读音、音标、中文意思各记一遍，再做看词选义和看义选词。",
+    dialogue: "对话题打开本单元「常用表达」，把气泡里的句子跟读 3 遍，再分角色把问答说完整。",
+    qa: "问答题抓住核心句型，先听标准问句，再自己把答句说出来，注意 Yes/No 和完整句子。",
+    spell: "拼写积木先听发音，按字母顺序在纸上写一遍，再回单元重做拼词题，特别留意易混字母。",
+    phonics: "字母语音打开本单元自然拼读卡，听例词、看字母组合，把 Aa–Zz 里今天错过的音再跟读一遍。"
+  };
+
+  function unitLabel(unitId) {
+    const ch = C.find((x) => x.id === unitId);
+    if (!ch) return unitId;
+    return ch.num + " " + ch.cnTitle;
+  }
+
+  function bucketAcc(b) {
+    if (!b || !b.answered) return 0;
+    return Math.round((b.correct / b.answered) * 100);
+  }
+
+  function collectGroups(stats) {
+    const groups = [];
+    Object.keys(stats.byType).forEach((k) => {
+      const b = stats.byType[k];
+      if (!b || !b.answered) return;
+      const info = TYPE_INFO[k] || { ico: "📝", name: k };
+      groups.push({
+        kind: "type",
+        key: k,
+        ico: info.ico,
+        name: info.name,
+        answered: b.answered,
+        correct: b.correct || 0,
+        wrong: b.wrong || 0,
+        acc: bucketAcc(b)
+      });
+    });
+    Object.keys(stats.byModule).forEach((k) => {
+      const b = stats.byModule[k];
+      if (!b || !b.answered) return;
+      const info = MODULE_INFO[k] || { ico: "📌", name: k };
+      groups.push({
+        kind: "module",
+        key: k,
+        ico: info.ico,
+        name: info.name,
+        answered: b.answered,
+        correct: b.correct || 0,
+        wrong: b.wrong || 0,
+        acc: bucketAcc(b)
+      });
+    });
+    Object.keys(stats.byUnit).forEach((k) => {
+      const b = stats.byUnit[k];
+      if (!b || !b.answered) return;
+      groups.push({
+        kind: "unit",
+        key: k,
+        ico: "🗺️",
+        name: unitLabel(k),
+        answered: b.answered,
+        correct: b.correct || 0,
+        wrong: b.wrong || 0,
+        acc: bucketAcc(b)
+      });
+    });
+    return groups;
+  }
+
+  function pickTop(groups, cmp, n) {
+    return groups.slice().sort(cmp).slice(0, n);
+  }
+
+  function recommendNextUnit() {
+    const order = ["u1", "u2", "u3", "u4", "u5", "u6", "review"];
+    for (let i = 0; i < order.length; i++) {
+      if ((S.bestStars[order[i]] || 0) < 3) {
+        const ch = C.find((x) => x.id === order[i]);
+        if (ch) return ch;
+      }
+    }
+    return C.find((x) => x.id === "review") || C[0] || null;
+  }
+
+  function analyzeToday() {
+    const stats = todayStats();
+    const acc = stats.answered ? Math.round((stats.correct / stats.answered) * 100) : 0;
+    const groups = collectGroups(stats);
+    const perfect = stats.answered > 0 && stats.wrong === 0;
+
+    let strengths = pickTop(
+      groups.filter((g) => g.acc >= 80 && g.answered >= 1),
+      (a, b) => (b.acc - a.acc) || (b.answered - a.answered) || (b.correct - a.correct),
+      3
+    );
+    if (!strengths.length && groups.length) {
+      strengths = pickTop(groups, (a, b) => (b.acc - a.acc) || (b.answered - a.answered), 1)
+        .filter((g) => g.acc >= 50);
+    }
+
+    let weaks = [];
+    if (!perfect) {
+      weaks = pickTop(
+        groups.filter((g) => g.wrong > 0 && g.acc < 80),
+        (a, b) => (b.wrong - a.wrong) || (a.acc - b.acc) || (b.answered - a.answered),
+        3
+      );
+    }
+
+    const nextUnit = recommendNextUnit();
+    const weakUnit = weaks.find((g) => g.kind === "unit") || null;
+    const weakType = weaks.find((g) => g.kind === "type") || null;
+    const weakModule = weaks.find((g) => g.kind === "module") || null;
+    const mistakeCount = Object.keys(S.mistakes).length;
+
+    const advice = [];
+    const actions = [];
+
+    if (!stats.answered) {
+      advice.push("今天还没开始答题。先从 Unit 1 综合闯关做 10 题，Pip 就能看出你的优势和弱项。");
+      if (C[0]) actions.push({ id: "unit", unitId: C[0].id, label: "🚀 去 Unit 1 开始学习" });
+    } else if (perfect) {
+      advice.push("今天全部答对，零失误！可以挑战下一关，或把今天做过的单元再跟读巩固一遍。");
+      if (nextUnit) {
+        advice.push("建议下一关：打开 " + nextUnit.num + "「" + nextUnit.cnTitle + "」，先听单词卡和核心句型，再开始综合闯关。");
+        actions.push({ id: "unit", unitId: nextUnit.id, label: "🗺️ 去 " + nextUnit.num + " 继续闯关" });
+      }
+      actions.push({ id: "unit", unitId: "review", label: "🏆 去全书总复习" });
+    } else {
+      const focus = weakModule || weakType;
+      if (focus && TYPE_ADVICE[focus.key]) advice.push(TYPE_ADVICE[focus.key]);
+      else if (weakType && TYPE_ADVICE[weakType.key]) advice.push(TYPE_ADVICE[weakType.key]);
+      if (weakUnit) {
+        advice.push("薄弱单元是 " + weakUnit.name + "：先打开学习卡跟读单词和句型，再重做该单元专项，把错题真正记住。");
+      }
+      if (mistakeCount) {
+        advice.push("错题已经收进错题怪兽本。今天睡前再消灭一遍，答对就能把怪兽送走。");
+      }
+      if (!advice.length) {
+        advice.push("把今天错过的题再做一遍：先听标准读音，再说出正确答案，最后自己写或选一次。");
+      }
+      if (weakUnit) actions.push({ id: "unit", unitId: weakUnit.key, label: "🗺️ 去薄弱单元 " + weakUnit.name });
+      if (weakType) {
+        const t = TYPE_INFO[weakType.key];
+        actions.push({ id: "type", typeKey: weakType.key, label: (t ? t.ico + " " : "") + "去练" + (t ? t.name : weakType.name) + "专项" });
+      } else if (weakModule && weakModule.key === "spell") {
+        actions.push({ id: "type", typeKey: "vocab", label: "🔤 去练单词 / 拼写专项" });
+      } else if (weakModule && weakModule.key === "phonics") {
+        const uid = weakUnit ? weakUnit.key : (nextUnit && nextUnit.id);
+        if (uid) actions.push({ id: "unit", unitId: uid, label: "🔡 去单元字母语音卡" });
+      }
+      if (mistakeCount) actions.push({ id: "mistakes", label: "👾 打开错题本重做错题" });
+    }
+
+    return { stats, acc, perfect, strengths, weaks, advice, actions, nextUnit };
+  }
+
+  function closeDailyFeedback() {
+    const old = document.getElementById("daily-fb-overlay");
+    if (old) old.remove();
+    document.removeEventListener("keydown", onDailyFeedbackKey);
+  }
+
+  function onDailyFeedbackKey(e) {
+    if (e.key === "Escape") closeDailyFeedback();
+  }
+
+  function runFeedbackAction(act) {
+    closeDailyFeedback();
+    stopSpeech();
+    stopArcadeTimer();
+    SFX.click();
+    if (!act) return;
+    if (act.id === "mistakes") renderMistakes();
+    else if (act.id === "type" && act.typeKey) startTypeDrill(act.typeKey);
+    else if (act.id === "unit" && act.unitId) renderUnit(act.unitId);
+    else renderMenu();
+  }
+
+  function showDailyFeedback() {
+    closeDailyFeedback();
+    const report = analyzeToday();
+    const stats = report.stats;
+    const overlay = document.createElement("div");
+    overlay.id = "daily-fb-overlay";
+    overlay.className = "fb-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "daily-fb-title");
+
+    let bodyHtml = "";
+    if (!stats.answered) {
+      bodyHtml =
+        '<div class="fb-empty">' +
+          '<div style="display:flex;justify-content:center">' + mascotSvg("happy", 78) + "</div>" +
+          "<p>今天还没有答题记录。先去做几道听力、单词或对话题，Pip 就能告诉你优势在哪、弱项在哪。</p>" +
+        "</div>";
+    } else {
+      const strengthHtml = report.strengths.length
+        ? report.strengths.map((g) =>
+            '<li><b>' + g.ico + " " + esc(g.name) + "</b>：答对 " + g.correct + "/" + g.answered +
+            "，正确率 " + g.acc + "%。" +
+            (g.acc === 100 ? "这一块掌握得很稳，继续保持！" : "表现突出，值得表扬！") +
+            "</li>"
+          ).join("")
+        : "<li>今天已经迈出第一步，继续答题后就能看到更明显的优势。</li>";
+
+      let weakHtml = "";
+      if (report.perfect) {
+        const nextTxt = report.nextUnit
+          ? "下一关可以挑战 " + esc(report.nextUnit.num + " " + report.nextUnit.cnTitle) + "，或去全书总复习巩固。"
+          : "可以去全书总复习，把今天的好状态保持住。";
+        weakHtml = "<li>今天零失误，没有明显弱项！🎉 " + nextTxt + "</li>";
+      } else if (report.weaks.length) {
+        weakHtml = report.weaks.map((g) =>
+          "<li><b>" + g.ico + " " + esc(g.name) + "</b>：错了 " + g.wrong + " 题，正确率 " + g.acc +
+          "%。这一块还要再练熟。</li>"
+        ).join("");
+      } else {
+        weakHtml = "<li>今天有少量失误，但还没有特别集中的弱项。把错题再看一遍就能更稳。</li>";
+      }
+
+      bodyHtml =
+        '<div class="fb-stats">' +
+          '<div class="stat-box"><div class="stat-val">' + stats.answered + '</div><div class="stat-lbl">今日做题</div></div>' +
+          '<div class="stat-box"><div class="stat-val">' + stats.correct + '</div><div class="stat-lbl">答对</div></div>' +
+          '<div class="stat-box"><div class="stat-val">' + report.acc + '%</div><div class="stat-lbl">正确率</div></div>' +
+        "</div>" +
+        '<section class="fb-block fb-good"><h3>🌟 优势在哪</h3><ul>' + strengthHtml + "</ul></section>" +
+        '<section class="fb-block fb-weak"><h3>🔍 弱项在哪</h3><ul>' + weakHtml + "</ul></section>" +
+        '<section class="fb-block fb-boost"><h3>💪 应该怎么加强</h3><ul>' +
+          report.advice.map((t) => "<li>" + esc(t) + "</li>").join("") +
+        "</ul></section>";
+    }
+
+    const actionHtml = report.actions.map((act, i) =>
+      '<button class="btn ' + (i === 0 ? "primary" : "soft") + ' sm" data-fb-act="' + i + '">' + esc(act.label) + "</button>"
+    ).join("");
+
+    overlay.innerHTML =
+      '<div class="fb-modal">' +
+        '<div class="fb-hd">' +
+          '<h2 id="daily-fb-title">📊 今日学习反馈</h2>' +
+          '<button class="icon-btn" id="btn-fb-close" title="关闭" aria-label="关闭今日学习反馈">✕</button>' +
+        "</div>" +
+        '<p class="fb-date">日期 ' + esc(stats.date) + " · 记录保留最近 7 天</p>" +
+        bodyHtml +
+        '<div class="fb-actions">' +
+          actionHtml +
+          '<button class="btn soft sm" id="btn-fb-ok">继续学习</button>' +
+        "</div>" +
+      "</div>";
+
+    document.body.appendChild(overlay);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeDailyFeedback();
+    });
+    const closeBtn = document.getElementById("btn-fb-close");
+    const okBtn = document.getElementById("btn-fb-ok");
+    if (closeBtn) closeBtn.onclick = () => { SFX.click(); closeDailyFeedback(); };
+    if (okBtn) okBtn.onclick = () => { SFX.click(); closeDailyFeedback(); };
+    overlay.querySelectorAll("[data-fb-act]").forEach((el) => {
+      el.onclick = () => {
+        const idx = Number(el.getAttribute("data-fb-act"));
+        runFeedbackAction(report.actions[idx]);
+      };
+    });
+    document.addEventListener("keydown", onDailyFeedbackKey);
+  }
+
+  function scheduleDailyFeedback() {
+    setTimeout(() => showDailyFeedback(), 280);
+  }
+
   // ---------- 1. 首页 ----------
   function renderMenu() {
     view = "menu";
@@ -601,6 +956,11 @@
     const mistakeCount = Object.keys(S.mistakes).length;
     const totalStars = Object.values(S.bestStars).reduce((a, b) => a + b, 0);
     const maxStars = C.length * 3;
+    const today = todayStats();
+    const todayAcc = today.answered ? Math.round((today.correct / today.answered) * 100) : 0;
+    const todaySub = today.answered
+      ? ("今日已做 " + today.answered + " 题 · 正确率 " + todayAcc + "%")
+      : "今日还没做题 · 点我开始";
 
     root.innerHTML =
       header() +
@@ -608,7 +968,7 @@
         '<section class="hero">' +
           '<div style="flex-shrink:0">' + mascotSvg("happy", 82) + "</div>" +
           '<div class="hero-info">' +
-            '<h1 class="hero-title">三年级上册英语闯关 <span class="pill" style="font-size:11px">人教PEP 2024新版</span> <span class="version-badge">v5 可回看上一题</span></h1>' +
+            '<h1 class="hero-title">三年级上册英语闯关 <span class="pill" style="font-size:11px">人教PEP 2024新版</span> <span class="version-badge">v6 今日学习反馈</span></h1>' +
             '<p class="hero-sub">跟着小狐狸 Pip 边学边玩！覆盖全书 6 大单元 + 总复习，包含<b>听力、阅读、单词、对话、问答</b>五大题型，配有贴心中文指引。</p>' +
             '<div class="xp-row">' +
               '<span>Lv.' + lv.cur.lv + " " + esc(lv.cur.name) + "</span>" +
@@ -617,6 +977,15 @@
             "</div>" +
           "</div>" +
         "</section>" +
+
+        '<button class="daily-entry" id="btn-daily-feedback" type="button">' +
+          '<span class="daily-entry-ico">📊</span>' +
+          '<span class="daily-entry-main">' +
+            '<span class="daily-entry-title">今日学习反馈</span>' +
+            '<span class="daily-entry-sub">' + todaySub + "</span>" +
+          "</span>" +
+          '<span class="daily-entry-count">' + today.answered + " 题</span>" +
+        "</button>" +
 
         '<section class="quick-bar">' +
           '<button class="quick-btn" data-go="mistakes"><span class="quick-ico">👾</span><span class="quick-lbl">错题怪兽</span><span class="quick-sub">' + (mistakeCount ? mistakeCount + " 只待消灭" : "已清空") + "</span></button>" +
@@ -659,6 +1028,13 @@
       "</main>";
 
     bindCommon();
+    const fbBtn = document.getElementById("btn-daily-feedback");
+    if (fbBtn) {
+      fbBtn.onclick = () => {
+        SFX.click();
+        showDailyFeedback();
+      };
+    }
     root.querySelectorAll("[data-unit]").forEach((el) => {
       el.onclick = () => {
         SFX.click();
@@ -1265,6 +1641,7 @@
         lastWrong: Date.now()
       };
     }
+    recordDailyAnswer(q, isCorrect);
     quiz.records[quiz.idx] = snapshotQuizRecord();
     saveState();
     renderQuiz();
@@ -1295,6 +1672,7 @@
     SFX.fanfare();
     if (stars >= 2) burstConfetti(28);
     renderQuizResult();
+    scheduleDailyFeedback();
   }
 
   function renderQuizResult() {
@@ -1526,6 +1904,7 @@
     SFX.fanfare();
     if (arcade.score >= 5) burstConfetti(26);
     renderArcade();
+    scheduleDailyFeedback();
   }
 
   function renderArcade() {
@@ -1607,10 +1986,12 @@
           a.score++;
           a.combo++;
           S.xp += 8;
+          recordDailyAnswer(q, true);
         } else {
           SFX.wrong();
           a.combo = 0;
           a.hearts--;
+          recordDailyAnswer(q, false);
         }
         saveState();
         renderArcade();
