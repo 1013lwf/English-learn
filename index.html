@@ -12,16 +12,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="英语乐园">
-<link rel="manifest" href="manifest.json?v=20261221-2">
+<link rel="manifest" href="manifest.json?v=20261222-1">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261221-2">
+<link rel="stylesheet" href="style.css?v=20261222-1">
 </head>
 <body>
 <div id="app"></div>
-<script src="chapters.js?v=20261221-2"></script>
-<script src="audio-manifest.js?v=20261221-2"></script>
-<script src="app.js?v=20261221-2"></script>
+<script src="chapters.js?v=20261222-1"></script>
+<script src="audio-manifest.js?v=20261222-1"></script>
+<script src="app.js?v=20261222-1"></script>
 <script>
 // 新版 Service Worker 接管后自动刷新一次，避免旧离线缓存锁住旧页面
 if ("serviceWorker" in navigator) {
@@ -30,7 +30,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", function () {
     if (!hadController || reloadedOnce) return;
     reloadedOnce = true;
-    try { if (sessionStorage.getItem("el-reloaded-v6") === "1") return; sessionStorage.setItem("el-reloaded-v6", "1"); } catch (e) {}
+    try { if (sessionStorage.getItem("el-reloaded-v7") === "1") return; sessionStorage.setItem("el-reloaded-v7", "1"); } catch (e) {}
     location.reload();
   });
 }
@@ -38,7 +38,7 @@ if ("serviceWorker" in navigator) {
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
   window.addEventListener("load", function () {
-    navigator.serviceWorker.register("./sw.js?v=20261221-2").catch(function () {});
+    navigator.serviceWorker.register("./sw.js?v=20261222-1").catch(function () {});
   });
 }
 </script>
