@@ -1220,7 +1220,6 @@
       answered: false,
       chosen: -1,
       isCorrect: false,
-      showHint: false,
       showTranscript: false,
       showReadingCn: false,
       spellPick: [],
@@ -1240,7 +1239,6 @@
       answered: !!quiz.answered,
       chosen: quiz.chosen,
       isCorrect: !!quiz.isCorrect,
-      showHint: !!quiz.showHint,
       showTranscript: !!quiz.showTranscript,
       showReadingCn: !!quiz.showReadingCn,
       spellPick: (quiz.spellPick || []).map((t) => ({ id: t.id, ch: t.ch }))
@@ -1256,7 +1254,6 @@
         answered: true,
         chosen: rec.chosen == null ? -1 : rec.chosen,
         isCorrect: !!rec.isCorrect,
-        showHint: !!rec.showHint,
         showTranscript: !!rec.showTranscript,
         showReadingCn: !!rec.showReadingCn,
         spellPick: rec.spellPick || []
@@ -1268,7 +1265,6 @@
       answered: !!quiz.answered,
       chosen: quiz.chosen,
       isCorrect: !!quiz.isCorrect,
-      showHint: !!quiz.showHint,
       showTranscript: !!quiz.showTranscript,
       showReadingCn: !!quiz.showReadingCn,
       spellPick: quiz.spellPick || []
@@ -1466,8 +1462,6 @@
 
           answerArea +
 
-          (vs.showHint && !vs.answered && q.hint ? '<div class="hint-box">🌟 <b>小提示：</b>' + esc(q.hint) + "</div>" : "") +
-
           (vs.answered ? (
             '<div class="feedback ' + (vs.isCorrect ? "ok" : "no") + '">' +
               '<div style="font-weight:900;margin-bottom:4px">' + (vs.isCorrect ? (vs.reviewing ? "🎉 当时答对了！" : "🎉 太棒了！回答正确！+10 XP") : (vs.reviewing ? "💪 当时这题答错了，我们再记住它！" : "💪 没关系，我们记住它！（已加入错题怪兽本）")) + "</div>" +
@@ -1478,7 +1472,6 @@
           '<div class="q-actions">' +
             '<div class="q-nav-left">' +
               prevBtnHtml +
-              (!vs.reviewing && !vs.answered ? '<button class="btn soft sm" id="btn-hint">💡 看提示</button>' : "") +
             "</div>" +
             '<div class="q-nav-right">' + rightActionHtml + "</div>" +
           "</div>" +
@@ -1561,9 +1554,6 @@
       };
     }
 
-    const hintBtn = document.getElementById("btn-hint");
-    if (hintBtn) hintBtn.onclick = () => { SFX.click(); quiz.showHint = true; renderQuiz(); };
-
     const prevBtn = document.getElementById("btn-prev-q");
     if (prevBtn) prevBtn.onclick = () => {
       stopSpeech();
@@ -1597,7 +1587,6 @@
         quiz.answered = false;
         quiz.chosen = -1;
         quiz.isCorrect = false;
-        quiz.showHint = false;
         quiz.showTranscript = false;
         quiz.showReadingCn = false;
         quiz.spellPick = [];
