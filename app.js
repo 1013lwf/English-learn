@@ -1008,6 +1008,15 @@
           }).join("") +
         "</section>" +
 
+        '<section class="unit6-game-banner">' +
+          '<div class="u6g-info">' +
+            '<div class="u6g-tag">🎮 Game Anything 内核 · Unit 6 互动小游戏</div>' +
+            '<div class="u6g-title">Number Shop &amp; Birthday Party</div>' +
+            '<div class="u6g-sub">Fruit Shop 装水果数数 · Coin Checkout 硬币付钱 · Birthday Cake 插蜡烛切蛋糕（全英文语音）</div>' +
+          "</div>" +
+          '<a class="u6g-btn" href="./unit6-game/index.html">Play Game ▶</a>' +
+        "</section>" +
+
         '<div class="section-hd"><h2>🗺️ 教材单元冒险地图</h2><span>已收集 ' + totalStars + "/" + maxStars + " ⭐</span></div>" +
         '<section class="unit-grid">' +
           C.map((ch) => {
@@ -1087,6 +1096,7 @@
           '<h3>🎮 选择闯关方式（边学边玩）</h3>' +
           '<div style="margin-bottom:10px">' +
             '<button class="btn primary" id="btn-start-mixed" style="width:100%;padding:13px">🚀 开始本单元综合闯关（10题，含5大题型）</button>' +
+            (ch.id === "u6" ? '<a class="btn unit6-game-btn" href="./unit6-game/index.html">🎮 玩一玩：Unit 6 Number Shop &amp; Birthday Party（互动游戏）</a>' : "") +
           "</div>" +
           '<div class="mode-btns">' +
             Object.keys(TYPE_INFO).map((k) => {

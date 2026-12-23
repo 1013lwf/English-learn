@@ -1131,3 +1131,47 @@ main {
   padding: 1px 7px;
   vertical-align: middle;
 }
+
+/* Unit 6 Game Anything 互动小游戏入口卡片 */
+.unit6-game-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border: 2px solid #fb923c;
+  border-radius: 20px;
+  padding: 14px 16px;
+  margin: 14px 0 16px;
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.12);
+  flex-wrap: wrap;
+}
+.u6g-info { flex: 1; min-width: 200px; }
+.u6g-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #c2410c;
+  background: #fff;
+  padding: 2px 9px;
+  border-radius: 999px;
+  margin-bottom: 5px;
+}
+.u6g-title { font-size: 17px; font-weight: 900; color: #7c2d12; margin-bottom: 3px; }
+.u6g-sub { font-size: 12px; color: #9a3412; font-weight: 600; line-height: 1.4; }
+.u6g-btn, .unit6-game-btn {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #fff !important;
+  font-weight: 900;
+  border-radius: 14px;
+  padding: 10px 18px;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+}
+.unit6-game-btn {
+  display: block;
+  text-align: center;
+  margin-top: 8px;
+  padding: 12px;
+}

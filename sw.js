@@ -1,5 +1,5 @@
-const CACHE_NAME = "english-learn-v7";
-const ASSET_VER = "20261222-1";
+const CACHE_NAME = "english-learn-v8";
+const ASSET_VER = "20261223-1";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,7 +10,15 @@ const ASSETS = [
   "./manifest.json?v=" + ASSET_VER,
   "./icon-192.png",
   "./icon-512.png",
-  "./apple-touch-icon.png"
+  "./apple-touch-icon.png",
+  "./unit6-game/index.html",
+  "./unit6-game/style.css?v=5",
+  "./unit6-game/ga-kernel.js?v=5",
+  "./unit6-game/audio-manifest.js?v=5",
+  "./unit6-game/sfx.js?v=5",
+  "./unit6-game/rules.js?v=5",
+  "./unit6-game/scene.js?v=5",
+  "./unit6-game/shell.js?v=5"
 ];
 
 self.addEventListener("install", (e) => {
