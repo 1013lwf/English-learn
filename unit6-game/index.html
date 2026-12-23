@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-ga-flow="off">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Unit 6 · Number Shop &amp; Birthday Party</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8E%82%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+  <div class="awning" aria-hidden="true"></div>
+  <div class="app-shell">
+    <section id="ready" class="ready-panel">
+      <div class="ready-topbar">
+        <a class="back-link" href="../index.html">← Back to 英语乐园</a>
+        <span class="tag-pill">PEP Grade 3 · Unit 6 Useful numbers</span>
+      </div>
+      <div class="hero-banner">
+        <h1>🛍️ Number Shop &amp; Birthday Party</h1>
+        <p>Count 1–10 in English, pay with yuan coins, and celebrate birthdays!</p>
+      </div>
+      <div id="shift-grid" class="shift-grid"></div>
+      <button type="button" id="btn-start" class="primary-cta" data-ga-ui="start">Play Now! ▶</button>
+    </section>
+
+    <section id="stage" hidden>
+      <header class="hud">
+        <div class="hud-group">
+          <span id="hud-shift" class="hud-pill">🍎 Fruit Shop</span>
+          <span id="hud-progress" class="hud-pill">0 / 5</span>
+        </div>
+        <div class="hud-group">
+          <span id="hud-score" class="hud-pill score">0 pts</span>
+          <span id="hud-combo" class="hud-pill combo">Combo 0</span>
+          <button type="button" id="btn-mute" class="icon-btn" aria-label="Mute">🔊</button>
+          <button type="button" id="btn-pause" class="icon-btn" data-ga-ui="pause" aria-label="Pause">⏸</button>
+        </div>
+      </header>
+
+      <div id="customer-area"></div>
+      <div id="workspace"></div>
+      <div id="feedback-bar" class="feedback-bar"></div>
+
+      <div class="action-bar">
+        <button type="button" id="btn-clear" class="btn-clear">Clear</button>
+        <button type="button" id="btn-serve" class="btn-serve">Serve! 🛎️</button>
+      </div>
+    </section>
+
+    <div id="pause-menu" class="modal-backdrop" hidden>
+      <div class="modal-card">
+        <h2>Paused</h2>
+        <p class="modal-summary">Take a quick breather!</p>
+        <div class="modal-actions">
+          <button type="button" id="btn-resume" class="modal-btn primary" data-ga-ui="resume">Resume ▶</button>
+          <button type="button" id="btn-pause-replay" class="modal-btn">Restart Stage</button>
+          <button type="button" id="btn-pause-home" class="modal-btn">Stage Select</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="end" class="modal-backdrop" hidden>
+      <div class="modal-card">
+        <h2 id="end-title">Stage Clear!</h2>
+        <div id="end-stars" class="modal-stars">⭐⭐⭐</div>
+        <p id="end-summary" class="modal-summary"></p>
+        <div class="modal-actions">
+          <button type="button" id="btn-end-next" class="modal-btn primary">Next Stage →</button>
+          <button type="button" id="btn-end-replay" class="modal-btn">Play Again</button>
+          <button type="button" id="btn-end-home" class="modal-btn">Stage Select</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+  <script src="audio-manifest.js?v=5"></script>
+  <script src="ga-kernel.js?v=5"></script>
+  <script src="sfx.js?v=5"></script>
+  <script src="rules.js?v=5"></script>
+  <script src="scene.js?v=5"></script>
+  <script src="shell.js?v=5"></script>
+</body>
+</html>
